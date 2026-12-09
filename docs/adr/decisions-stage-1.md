@@ -1,115 +1,98 @@
 # Project Decisions — Stage 1
 
-> **Document status: draft for review.**
+> **Status: Stage 1 decisions accepted.**
 >
-> This document consolidates the decisions made for Stage 1, their rationale, and their alignment with the current implementation. Decisions marked as requiring agreement have not yet been finalized.
+> This document records decisions D1–D7 and D16–D18, their rationale and implementation status. Decisions for later stages are documented in [`../assumptions.md`](../assumptions.md).
 
 ## D1. Representation of activity types in JSON
 
-**Decision:** Values of the `activity_type` field in JSON are written in uppercase, e.g. `"RUNNING"`. `ActivityType` is a `StrEnum`, and each member's value matches its name.
+**Decision:** `activity_type` values are uppercase, e.g. `"RUNNING"`. `ActivityType` inherits from `StrEnum`, and each enum value matches its name.
 
-**Rationale:** A single, unambiguous format simplifies data validation and conversion. There is no need to handle multiple representations such as `"RUNNING"` and `"Running"`.
+**Rationale:** A consistent representation simplifies validation and conversion; no multiple spellings need to be supported.
 
-**Implementation status:** Consistent with the current model and sample data: `ActivityType` inherits from `StrEnum`, and the data uses values such as `"RUNNING"`.
+**Implementation status:** Implemented in the model and sample data.
 
 ## D2. List of activity types
 
-**Decision:** The following five activity types are supported at this stage:
+**Decision:** The supported values are `RUNNING`, `CYCLING`, `SWIMMING`, `STRENGTH`, and `PILATES`. New types require a specification change.
 
-- `RUNNING`
-- `CYCLING`
-- `SWIMMING`
-- `STRENGTH`
-- `PILATES`
+**Rationale:** A closed set keeps the domain model, validator, examples, and documentation consistent.
 
-Adding another type requires an update to the specification.
-
-**Rationale:** A closed set prevents unsupported values from being introduced accidentally and keeps the model, validation, data, and documentation consistent.
-
-**Implementation status:** Consistent with the current `ActivityType` and README.
+**Implementation status:** Implemented in `ActivityType`.
 
 ## D3. Duration type
 
-**Decision:** Activity duration is stored as an `int` in minutes.
+**Decision:** Activity duration is an `int` measured in whole minutes.
 
-**Rationale:** The current logic uses whole minutes, so an integer type is sufficient for the chosen way of recording and aggregating duration.
+**Rationale:** Whole minutes are sufficient and support exact integer aggregation.
 
-**Implementation status:** Consistent with the current `ActivityDataDict`, the `Activity` model, and the sample data.
+**Implementation status:** Implemented in the domain model, input types and example data.
 
 ## D4. Duration range
 
-**Decision:** The duration of a single activity must be between 1 and 1440 minutes, inclusive.
+**Decision:** A single activity lasts from 1 to 1440 minutes, inclusive. Boolean values are not accepted as integers.
 
-**Rationale:** Zero and negative values do not represent a completed activity, while the limit of 1440 minutes corresponds to one day.
+**Rationale:** Zero and negative values do not represent a completed activity; 1440 minutes equals one day.
 
-**Implementation status:** The validator uses the constants `MIN_DURATION_MINUTES = 1` and `MAX_DURATION_MINUTES = 1440`. The `is_int_in_range` method also rejects values of type `bool`.
+**Implementation status:** Implemented and covered by boundary tests.
 
 ## D5. Participant date of birth
 
-**Decision:** The participant model stores a `birth_date` field. In JSON, the date is represented as a string in `YYYY-MM-DD` format; in the domain object, it is a `datetime.date` object.
+**Decision:** Store `birth_date`, not `age`. JSON uses the exact `YYYY-MM-DD` format; the domain object uses `datetime.date`. Future dates are rejected. No minimum participant age is required.
 
-**Rationale:** Date of birth is a stable piece of information. Age can be calculated from the date of birth if needed.
+**Rationale:** Birth date is stable; age can be calculated when needed.
 
-**Implementation status:** Consistent with the `Participant` model, converter, and validator. Validation checks the date format and rejects dates of birth in the future.
+**Implementation status:** Implemented in model, validator and converter.
 
-## D6. ID Format
+## D6. ID format and uniqueness
 
-**Decision:** Participant IDs use the `P` prefix, and activity IDs use the `A` prefix:
+**Decision:** Participant IDs match `^P\d{3,}$`; activity IDs match `^A\d{3,}$` (full-string match). IDs are unique among accepted records of each entity type. Python regex `\d` also matches Unicode decimal digits.
 
-- Participant ID: pattern `^P\d{3,}$`.
-- Activity ID: pattern `^A\d{3,}$`.
-- IDs must be unique within their respective data sets.
+**Rationale:** Prefixes distinguish entity types. Uniqueness prevents records being counted twice.
 
-**Rationale:** Using distinct prefixes makes participant and activity identifiers easy to distinguish. Requiring at least three digits provides a consistent format while allowing the identifier space to grow. Sequential numbering is not required, so gaps in the numbering are allowed, and records do not need to appear in ID order in the JSON files.
+**Implementation status:** Pattern validation and `UniqueIdValidator` exist and were tested in Stage 1. The end-to-end rule **first fully valid record wins**, including checking participant references before reserving an activity ID, is scheduled for Stage 2 (D9–D10). This is not yet a claim about a completed repository pipeline.
 
-**Implementation status:** ID format validation and duplicate ID detection have been implemented and tested. Sample data tests confirm that participant and activity IDs are valid and unique. Integration of dataset-level validation into the application processing flow remains pending until that flow is implemented.
+**Planned change (not yet implemented):** Restrict participant and activity identifiers to ASCII digits using `P[0-9]{3,}` and `A[0-9]{3,}`. The current validator still uses `\d`.
 
 ## D7. Allowed activity dates
 
-**Decision:** An activity date must use the exact `YYYY-MM-DD` format and must not be later than the date on which the application is run. Past dates are allowed.
+**Decision:** Activity dates must use exact `YYYY-MM-DD` syntax and cannot be later than the date of execution. Earlier dates are allowed.
 
-**Rationale:** An exact format prevents ambiguous date interpretation, while disallowing future dates is consistent with the assumption that the stored activities have already taken place.
+**Rationale:** Canonical syntax avoids ambiguity; the dataset represents completed activities.
 
-**Implementation status:** Consistent with the current validator: `parse_iso_date` checks the exact format, and the activity validator rejects future dates.
+**Implementation status:** Implemented in `parse_iso_date` and the activity validator; covered by tests.
 
-## D16. File Writing
+## D16. File writing
 
-**Decision:** Writing participant and activity records back to JSON files is outside the scope of Stage 1. The application will read JSON input files, validate and convert the data, and prepare it for aggregation and presentation.
+**Decision:** Version 1 does not write participant or activity records back to JSON files.
 
-**Rationale:** No specific use case has been identified that requires modified source records to be written back to JSON files. The existing `FileWriter`, `ParticipantJsonFileWriter`, and `ActivityJsonDataWriter` classes write lists of source records rather than aggregated reports.
+**Rationale:** Writing source records is not required for the current application scope.
 
-**Separate point to consider:** Exporting aggregated results to a file may be useful in a later stage. This is different from writing source records and should be considered alongside decisions about output format (D14) and CLI arguments (D15). The feature may be introduced through a separate ADR when a concrete use case is identified.
-
-**Implementation status:** Implemented. The writer classes and their related tests have been removed from Stage 1. JSON readers remain in place. Exporting aggregated results to a file is deferred to a later stage and may be considered through a separate ADR if a concrete use case arises.
+**Implementation status:** Source-record writing is excluded. Exporting aggregated results remains an open question for m03.
 
 ## D17. Validation and conversion approach
 
-**Decision:** For learning purposes, the project uses custom validation and conversion classes, along with a custom `ValidationResult`.
+**Decision:** The project uses custom validators, converters, `ValidationResult` and `ValidationError`, rather than a third-party validation framework.
 
-**Rationale:** Custom classes provide an opportunity to practise layer responsibilities, type annotations, error reporting, and testing.
+**Rationale:** Supports learning about data validation, conversions, type hints and test isolation.
 
-**Implementation status:** Consistent with the chosen educational approach. The project has `ValidationResult`, `ValidationError`, validator classes, and separate converters.
+**Implementation status:** Implemented in Stage 1.
 
 ## D18. Domain term for a person
 
-**Decision:** The domain model consistently uses the term `Participant` rather than mixing `Runner`, `Athlete`, and `Participant`.
+**Decision:** Use `Participant` consistently, rather than a mixture of `Runner`, `Athlete` and `Participant`.
 
-**Rationale:** Using one term simplifies the domain language and helps keep the names of classes, types, validators, converters, and documentation consistent.
+**Rationale:** Consistent terminology improves code and documentation clarity.
 
-**Implementation status:** Implemented. The domain models, validators, converters, tests, and documentation use the term Participant. The sample data is stored in data/participants.json.
+**Implementation status:** Models, validators, converters and tests use `Participant`. The target input path is `data/participants.json`; check that no obsolete `runners.json` references remain in the current working tree.
 
 ---
 
-## Stage 1 Decision Summary
+## Stage 1 closure and next steps
 
-All required Stage 1 decisions (D1–D7 and D16–D18)
-have been documented with their rationale.
+The mentor's final Stage 1 review accepted the stage, reporting **5/5, 110 passing tests, approximately 99% coverage, and clean strict type/lint checks**. This document update does not independently rerun those checks.
 
-### Remaining work
-
-- Integrate dataset-level validation into repositories.
-- Enforce validation before conversion.
-- Consider exporting aggregated results in a later stage.
-
-The assumptions document (`docs/zalozenia.md`) and specification
-(`docs/specyfikacja.md`) will be prepared in subsequent steps.
+1. Verify and clean up obsolete `Runner`/`runners.json` references and writer files, if still present.
+2. Maintain any remaining optional Stage 1 cleanups separately from the functional requirements of later stages.
+3. Refer to `docs/assumptions.md` for current stage m02 requirements and open questions for stage m03.
+4. Review the project specification before Stage 2 (repositories and dataset integrity), Stage 3 (aggregation), and Stage 4 (CLI and report).
