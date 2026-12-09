@@ -52,6 +52,8 @@
 
 **Implementation status:** Pattern validation and `UniqueIdValidator` exist and were tested in Stage 1. The end-to-end rule **first fully valid record wins**, including checking participant references before reserving an activity ID, is scheduled for Stage 2 (D9–D10). This is not yet a claim about a completed repository pipeline.
 
+**Planned change (not yet implemented):** Restrict participant and activity identifiers to ASCII digits using `P[0-9]{3,}` and `A[0-9]{3,}`. The current validator still uses `\d`.
+
 ## D7. Allowed activity dates
 
 **Decision:** Activity dates must use exact `YYYY-MM-DD` syntax and cannot be later than the date of execution. Earlier dates are allowed.
@@ -62,11 +64,11 @@
 
 ## D16. File writing
 
-**Decision:** The first application version does not write source participant records, activity records or aggregated reports to files. Output is a text report in the terminal (D14).
+**Decision:** Version 1 does not write participant or activity records back to JSON files.
 
-**Rationale:** No current requirement justifies file writers; keeping them out avoids unnecessary implementation.
+**Rationale:** Writing source records is not required for the current application scope.
 
-**Implementation status:** Excluded from the accepted Stage 1 scope. Earlier references to `FileWriter`, `ParticipantJsonFileWriter` and `ActivityJsonDataWriter` described a provisional, historical implementation. Check the working tree for any obsolete writer classes or tests before considering the repository synchronized.
+**Implementation status:** Source-record writing is excluded. Exporting aggregated results remains an open question for m03.
 
 ## D17. Validation and conversion approach
 
@@ -92,5 +94,5 @@ The mentor's final Stage 1 review accepted the stage, reporting **5/5, 110 passi
 
 1. Verify and clean up obsolete `Runner`/`runners.json` references and writer files, if still present.
 2. Maintain any remaining optional Stage 1 cleanups separately from the functional requirements of later stages.
-3. Refer to [`../assumptions.md`](../assumptions.md) for D8–D15, VR, EH, FR, NFR, contracts and acceptance scenarios.
+3. Refer to `docs/assumptions.md` for current stage m02 requirements and open questions for stage m03.
 4. Review the project specification before Stage 2 (repositories and dataset integrity), Stage 3 (aggregation), and Stage 4 (CLI and report).
