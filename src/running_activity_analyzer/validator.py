@@ -1,4 +1,3 @@
-import logging
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -13,8 +12,6 @@ from running_activity_analyzer.model import (
     ActivityType,
     ParticipantDataDict,
 )
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
