@@ -152,12 +152,30 @@ as well as an enum defining the activity type.
 
 Validation will include, among other things:
 
-* valid IDs
-* valid email addresses
-* valid date of birth
-* valid activity type
-* duration between 1 and 1440 minutes
-* valid relationship between participant and activity IDs
+
+## Validation
+
+Stage 1 implements the following record-level validation rules:
+
+- **VR-01:** Required fields must be present.
+- **VR-02:** Participant IDs must follow the required format.
+- **VR-03:** Activity IDs must follow the required format.
+- **VR-04:** First names must be non-empty strings.
+- **VR-05:** Last names must be non-empty strings.
+- **VR-06:** Email addresses must pass email validation.
+- **VR-07:** Birth dates must be valid and not in the future.
+- **VR-08:** Activity dates must be valid and not in the future.
+- **VR-09:** Activity types must match the supported enum values.
+- **VR-10:** Activity duration must be an integer from 1 to 1440 minutes.
+
+The current validators allow additional JSON fields.
+
+**Planned change:** Restrict ID validation to ASCII digits (`[0-9]`). The current implementation uses `\d`, which also accepts Unicode decimal digits.
+
+Dataset-level validation, including duplicate identifiers and participant-reference integrity, will be specified in stage m03.
+
+See `docs/assumptions.md` for the detailed validation rules, examples, and exact error messages.
+
 
 ## Conversion
 

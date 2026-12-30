@@ -13,6 +13,7 @@ from running_activity_analyzer.validator import (
     ActivityDataDictValidator,
     ParticipantDataDictValidator,
     UniqueIdValidator,
+    ValidationError,
     Validator,
 )
 
@@ -32,6 +33,36 @@ def test_validate_required_keys() -> None:
     result = validator.validate({})
     assert not result.is_valid
     assert len(result.errors) == len(ParticipantDataDict.__required_keys__)
+
+
+def test_activity_missing_keys_order() -> None:
+    data = {"activity_id": "A009"}
+    expected_errors = [
+        ValidationError(
+            record_id="A009",
+            field_name="activity_type",
+            message="Missing required key: activity_type",
+        ),
+        ValidationError(
+            record_id="A009",
+            field_name="date",
+            message="Missing required key: date",
+        ),
+        ValidationError(
+            record_id="A009",
+            field_name="duration_minutes",
+            message="Missing required key: duration_minutes",
+        ),
+        ValidationError(
+            record_id="A009",
+            field_name="participant_id",
+            message="Missing required key: participant_id",
+        ),
+    ]
+
+    validator = ActivityDataDictValidator()
+    result = validator.validate(data)
+    assert result.errors == expected_errors
 
 
 @pytest.mark.parametrize(
@@ -164,7 +195,7 @@ def test_get_record_id_for_activity() -> None:
                 "participant_id": "P001",
                 "first_name": "Anna",
                 "last_name": "Kowalska",
-                "birth_date": 32,
+                "birth_date": "1994-06-15",
             },
             False,
         ),
@@ -190,7 +221,7 @@ def test_get_record_id_for_activity() -> None:
             {
                 "participant_id": "P001",
                 "last_name": "Kowalska",
-                "birth_date": 32,
+                "birth_date": "1994-06-15",
                 "email": "anna.kowalska@example.com",
             },
             False,
@@ -212,6 +243,38 @@ def test_participants_data_dict_validator_missing_keys(
     validator = ParticipantDataDictValidator()
     result = validator.validate(data)
     assert result.is_valid == expected, result.errors
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {
+            "participant_id": "P001",
+            "first_name": "Anna",
+            "last_name": "Kowalska",
+            "birth_date": 32,
+            "email": "anna.kowalska@example.com",
+        },
+        {
+            "participant_id": "P001",
+            "first_name": "Anna",
+            "last_name": "Kowalska",
+            "birth_date": "19940615",
+            "email": "anna.kowalska@example.com",
+        },
+    ],
+)
+def test_invalid_birth_date(data: dict[str, object]) -> None:
+    expected_errors = [
+        ValidationError(
+            record_id="P001",
+            field_name="birth_date",
+            message="Invalid birth date; expected YYYY-MM-DD",
+        )
+    ]
+    validator = ParticipantDataDictValidator()
+    result = validator.validate(data)
+    assert result.errors == expected_errors
 
 
 @pytest.mark.parametrize(
